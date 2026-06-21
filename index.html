@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auction System</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700;800;900&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* =============================================
+   CONTROLLER STYLES
+   ============================================= */
+#controller-app {
+    font-family: 'Segoe UI', sans-serif;
+    background: #f0f2f5;
+    padding: 20px;
+    padding-bottom: 100px;
+    min-height: 100vh;
+}
+#controller-app .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); max-width: 900px; margin: 0 auto 20px auto; }
+#controller-app h2 { font-size: 14px; text-transform: uppercase; color: #444; margin: 0 0 15px 0; border-bottom: 2px solid #007bff; display: inline-block; padding-bottom: 3px; }
+#controller-app label { display: block; font-weight: bold; color: #666; font-size: 12px; margin-top: 15px; }
+#controller-app input, #controller-app select { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; font-size: 14px; margin-top: 5px; }
+#controller-app .btn-group { display: flex; gap: 10px; margin-top: 15px; }
+#controller-app button { flex: 1; padding: 12px; font-weight: bold; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; transition: opacity 0.2s; }
+#controller-app button:disabled { opacity: 0.4; cursor: not-allowed; }
+#controller-app button:hover:not(:disabled) { filter: brightness(1.1); }
+#controller-app .btn-connect { background: #007bff; color: white; }
+#controller-app .btn-sold { background: #28a745; color: white; font-size: 16px; }
+#controller-app .btn-undo { background: #6c757d; color: white; }
+#controller-app .btn-redo { background: #17a2b8; color: white; }
+#controller-app .setup-header-grid { display: grid; grid-template-columns: 60px 2fr 1fr 1fr; gap: 10px; font-weight: bold; font-size: 11px; color: #888; margin-bottom: 5px; }
+#controller-app .team-input-row { display: grid; grid-template-columns: 60px 2fr 1fr 1fr; gap: 10px; margin-bottom: 8px; align-items: center; }
+#controller-app .remaining-purse { font-weight: bold; color: #28a745; background: #e9f7ef; padding: 8px; border-radius: 4px; text-align: center; }
+#controller-app .logo-upload { border: 1px dashed #ccc; width: 50px; height: 50px; border-radius: 8px; cursor: pointer; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; font-size: 10px; text-align: center; color: #999; }
+#controller-app .logo-upload img { width: 100%; height: 100%; object-fit: contain; position: absolute; top:0; left:0; background:white; }
+#controller-app .logo-upload input { position: absolute; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+#controller-app .dash-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+#controller-app .dash-table th { text-align: left; background: #f8f9fa; padding: 10px; border-bottom: 2px solid #dee2e6; }
+#controller-app .dash-table td { padding: 10px; border-bottom: 1px solid #eee; }
+#controller-app .remove-btn { color: #dc3545; cursor: pointer; font-weight: bold; border: 1px solid #dc3545; padding: 2px 6px; border-radius: 4px; background: transparent; font-size: 11px; }
+#controller-app .remove-btn:hover { background: #dc3545; color: white; filter: none; }
+#controller-app .seq-badge { background: #e2e8f0; color: #475569; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+#controller-app .toggle-wrap { display: flex; gap: 20px; font-size: 13px; font-weight: bold; color: #555; }
+#controller-app .toggle-wrap label { margin: 0; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+#controller-app .toggle-wrap input[type="checkbox"] { width: auto; margin: 0; cursor: pointer; transform: scale(1.2); }
+.overlay-url-box {
+    margin-top: 10px;
+    padding: 12px 16px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    font-family: monospace;
+    font-size: 12px;
+    word-break: break-all;
+    color: #333;
+    border: 1px solid #dee2e6;
+    min-height: 36px;
+}
+.copy-feedback {
+    display: inline-block;
+    margin-left: 8px;
+    font-size: 12px;
+    color: #28a745;
+    font-weight: bold;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+.copy-feedback.show { opacity: 1; }
+
+/* =============================================
+   DISPLAY / OVERLAY STYLES
+   ============================================= */
+:root {
+    --gold: #F0A500;
+    --gold-light: #FFD166;
+    --gold-dim: rgba(240,165,0,0.15);
+    --blue: #1A6EFF;
+    --blue-dim: rgba(26,110,255,0.12);
+    --green: #00C98D;
+    --red: #FF4D4D;
+    --surface: rgba(8, 10, 18, 0.92);
+    --surface-card: rgba(15, 18, 32, 0.97);
+    --border: rgba(255,255,255,0.07);
+    --border-strong: rgba(255,255,255,0.13);
+    --text-primary: #F0F2FF;
+    --text-secondary: #8892B0;
+    --text-dim: rgba(136,146,176,0.6);
+}
+
+#display-app {
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    position: relative;
+}
+
+/* ── CONNECTING SCREEN ── */
+#connecting-layer {
+    position: absolute; top: 0; left: 0;
+    width: 1920px; height: 1080px;
+    background: #080A12;
+    z-index: 1000;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 12px;
+}
+#connecting-layer::before {
+    content: '';
+    position: absolute; inset: 0;
+    background:
+        radial-gradient(ellipse 900px 500px at 50% 50%, rgba(26,110,255,0.08) 0%, transparent 70%),
+        repeating-linear-gradient(0deg, transparent, transparent 60px, rgba(255,255,255,0.015) 60px, rgba(255,255,255,0.015) 61px),
+        repeating-linear-gradient(90deg, transparent, transparent 60px, rgba(255,255,255,0.015) 60px, rgba(255,255,255,0.015) 61px);
+}
+#connecting-layer h1 {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px; font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 4px; text-transform: uppercase;
+    position: relative;
+}
+#connecting-status {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 60px; line-height: 1;
+    color: var(--gold);
+    letter-spacing: 8px;
+    text-shadow: 0 0 80px rgba(240,165,0,0.4), 0 0 20px rgba(240,165,0,0.2);
+    position: relative;
+}
+#connecting-layer p {
+    font-size: 14px; color: var(--text-dim);
+    letter-spacing: 1px;
+    position: relative;
+}
+
+/* ── MAIN CANVAS ── */
+.overlay-canvas {
+    position: relative;
+    width: 1920px; height: 1080px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 50px 60px;
+    font-family: 'DM Sans', sans-serif;
+}
+
+/* ══════════════════════════════════════════
+   BIDDING PANEL (bottom-left)
+══════════════════════════════════════════ */
+.bidding-container {
+    background: var(--surface-card);
+    border: 1px solid var(--border-strong);
+    border-radius: 20px;
+    padding: 28px 32px;
+    box-shadow:
+        0 30px 80px rgba(0,0,0,0.7),
+        0 0 0 1px rgba(255,255,255,0.04),
+        inset 0 1px 0 rgba(255,255,255,0.06);
+    transition: transform 0.5s cubic-bezier(0.16,1,0.3,1), opacity 0.5s ease;
+    transform: translateY(0);
+    opacity: 0;
+    min-width: 600px;
+    min-height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+}
+.bidding-container::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(240,165,0,0.4) 30%, rgba(26,110,255,0.4) 70%, transparent 100%);
+}
+
+#bidding-active {
+    display: flex;
+    gap: 0;
+    width: 100%;
+}
+.bid-card {
+    flex: 1;
+    padding: 12px 28px;
+    text-align: center;
+    position: relative;
+}
+.bid-card:first-child {
+    border-right: 1px solid var(--border);
+}
+.bid-card.current::after {
+    content: 'LIVE';
+    position: absolute; top: 8px; right: 12px;
+    font-size: 9px; font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid rgba(26,110,255,0.3);
+    border-radius: 4px;
+    padding: 2px 6px;
+}
+.d-label {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 2.5px;
+    margin-bottom: 10px;
+}
+.d-label.blue { color: var(--blue); }
+.d-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 64px;
+    color: var(--text-primary);
+    line-height: 1;
+    letter-spacing: 2px;
+}
+.bid-card.current .d-value {
+    color: var(--gold);
+    text-shadow: 0 0 30px rgba(240,165,0,0.35);
+}
+
+#bidding-sold,
+#bidding-unsold {
+    display: none;
+    width: 100%;
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+    padding: 20px 28px 22px;
+}
+#bidding-sold::after,
+#bidding-unsold::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%; width: 60%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+    animation: shimmerSweep 1.2s ease 0.1s forwards;
+    pointer-events: none;
+}
+@keyframes shimmerSweep {
+    0%   { left: -60%; }
+    100% { left: 130%; }
+}
+#bidding-sold {
+    background: linear-gradient(135deg, rgba(0,201,141,0.10) 0%, rgba(0,201,141,0.03) 60%, transparent 100%);
+    border: 1px solid rgba(0,201,141,0.25);
+    box-shadow: 0 0 40px rgba(0,201,141,0.12), inset 0 1px 0 rgba(0,201,141,0.15);
+    animation: soldReveal 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes soldReveal {
+    0%   { transform: scaleX(0.6) translateY(10px); opacity: 0; }
+    60%  { transform: scaleX(1.02) translateY(-2px); opacity: 1; }
+    100% { transform: scaleX(1) translateY(0); opacity: 1; }
+}
+.sold-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    animation: fadeSlideUp 0.4s ease 0.15s both;
+}
+.sold-word {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px;
+    letter-spacing: 8px;
+    color: var(--green);
+    line-height: 1;
+    text-shadow: 0 0 30px rgba(0,201,141,0.5), 0 0 60px rgba(0,201,141,0.2);
+    animation: soldPulse 0.6s ease 0.3s both;
+}
+@keyframes soldPulse {
+    0%   { letter-spacing: 2px; opacity: 0; }
+    60%  { letter-spacing: 10px; }
+    100% { letter-spacing: 8px; opacity: 1; }
+}
+.sold-divider {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(0,201,141,0.4), transparent);
+}
+#res-team {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 50px;
+    color: var(--text-primary);
+    letter-spacing: 3px;
+    line-height: 1;
+    animation: fadeSlideUp 0.4s ease 0.25s both;
+}
+.sold-meta {
+    font-size: 17px;
+    color: var(--text-secondary);
+    font-weight: 600;
+    margin-top: 6px;
+    animation: fadeSlideUp 0.4s ease 0.35s both;
+}
+#res-price {
+    color: var(--gold);
+    font-weight: 800;
+    font-size: 19px;
+    text-shadow: 0 0 20px rgba(240,165,0,0.3);
+}
+#sold-particles {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+}
+#bidding-unsold {
+    background: linear-gradient(135deg, rgba(255,77,77,0.09) 0%, rgba(255,77,77,0.03) 60%, transparent 100%);
+    border: 1px solid rgba(255,77,77,0.22);
+    box-shadow: 0 0 40px rgba(255,77,77,0.10), inset 0 1px 0 rgba(255,77,77,0.12);
+    animation: unsoldReveal 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes unsoldReveal {
+    0%   { transform: translateX(-20px) scale(0.95); opacity: 0; }
+    70%  { transform: translateX(4px) scale(1.01); opacity: 1; }
+    100% { transform: translateX(0) scale(1); opacity: 1; }
+}
+.unsold-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    animation: fadeSlideUp 0.4s ease 0.15s both;
+}
+.unsold-word {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px;
+    letter-spacing: 8px;
+    color: var(--red);
+    line-height: 1;
+    text-shadow: 0 0 30px rgba(255,77,77,0.5), 0 0 60px rgba(255,77,77,0.2);
+    animation: unsoldShake 0.5s ease 0.3s both;
+}
+@keyframes unsoldShake {
+    0%   { transform: translateX(0); opacity: 0; }
+    20%  { transform: translateX(-6px); opacity: 1; }
+    40%  { transform: translateX(5px); }
+    60%  { transform: translateX(-3px); }
+    80%  { transform: translateX(2px); }
+    100% { transform: translateX(0); opacity: 1; }
+}
+.unsold-divider {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(255,77,77,0.4), transparent);
+}
+#unsold-player {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 50px;
+    color: var(--text-primary);
+    letter-spacing: 3px;
+    line-height: 1;
+    animation: fadeSlideUp 0.4s ease 0.25s both;
+    opacity: 0.7;
+}
+.unsold-sub {
+    font-size: 13px;
+    color: var(--red);
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-top: 5px;
+    opacity: 0.7;
+    animation: fadeSlideUp 0.4s ease 0.35s both;
+}
+@keyframes fadeSlideUp {
+    0%   { transform: translateY(8px); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+}
+
+/* ══════════════════════════════════════════
+   BALANCE SHEET (top-right)
+══════════════════════════════════════════ */
+.balance-sheet {
+    width: 680px;
+    background: var(--surface-card);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow:
+        0 30px 80px rgba(0,0,0,0.7),
+        0 0 0 1px rgba(255,255,255,0.04),
+        inset 0 1px 0 rgba(255,255,255,0.06);
+    align-self: flex-start;
+    margin-top: 20px;
+    transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    transform: translateX(720px);
+    opacity: 0;
+    border: 1px solid var(--border-strong);
+    position: relative;
+}
+.balance-sheet::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(240,165,0,0.5) 40%, rgba(26,110,255,0.5) 70%, transparent 100%);
+    z-index: 1;
+}
+.sheet-visible { transform: translateX(0) !important; opacity: 1 !important; }
+
+.sheet-header {
+    padding: 26px 32px 22px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(240,165,0,0.04);
+}
+.sheet-header-icon {
+    width: 40px; height: 40px;
+    background: var(--gold-dim);
+    border: 1px solid rgba(240,165,0,0.25);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+}
+.sheet-header-icon svg { width: 20px; height: 20px; }
+.sheet-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 34px;
+    letter-spacing: 2px;
+    color: var(--text-primary);
+    line-height: 1;
+}
+.balance-sheet table { width: 100%; border-collapse: collapse; }
+.balance-sheet thead tr { background: rgba(255,255,255,0.02); }
+.balance-sheet th {
+    text-align: left;
+    padding: 12px 24px 12px 28px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    font-family: 'DM Sans', sans-serif;
+}
+.balance-sheet th:last-child { text-align: right; padding-right: 28px; }
+.balance-sheet tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+}
+.balance-sheet tbody tr:last-child { border-bottom: none; }
+.balance-sheet td { padding: 16px 24px 16px 28px; }
+.balance-sheet td:last-child { padding-right: 28px; }
+.team-info-cell {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+.team-logo-wrap {
+    width: 52px; height: 52px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border-strong);
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+}
+.team-logo {
+    width: 44px; height: 44px;
+    object-fit: contain;
+}
+.team-info b {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-primary);
+    display: block;
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+    font-family: 'DM Sans', sans-serif;
+}
+.team-info span {
+    font-size: 13px;
+    color: var(--text-secondary);
+    display: block;
+    max-width: 340px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 3px;
+    font-weight: 500;
+    font-family: 'DM Sans', sans-serif;
+}
+.purse-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--green);
+    text-align: right;
+    white-space: nowrap;
+    letter-spacing: -0.5px;
+}
+
+/* Base body reset */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { margin: 0; padding: 0; }
+</style>
+</head>
+<body>
+
+<!-- =============================================
+     CONTROLLER APP
+     ============================================= -->
+<div id="controller-app" style="display:none">
+
+    <div class="card" style="border-top: 4px solid #007bff;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2>🔴 Overlay Link</h2>
+            <div id="ctrl-status" style="font-size:12px; color:#e67e00; font-weight:bold;">Status: Waiting for display to connect</div>
+        </div>
+        <div class="overlay-url-box" id="overlay-url-display">Generating link…</div>
+        <div class="btn-group">
+            <button id="copyLinkBtn" class="btn-connect" onclick="copyOverlayLink()" disabled style="flex:2">
+                📋 COPY OVERLAY LINK
+                <span class="copy-feedback" id="copy-feedback">Copied!</span>
+            </button>
+            <button class="btn-undo" id="undoBtn" onclick="undo()" disabled>UNDO</button>
+            <button class="btn-redo" id="redoBtn" onclick="redo()" disabled>REDO</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Display Overlay Controls</h2>
+        <div class="toggle-wrap">
+            <label><input type="checkbox" id="setPurse" onchange="updateSettings()"> Show Team Purse</label>
+            <label><input type="checkbox" id="setNames" onchange="updateSettings()"> Show Player Names</label>
+            <label><input type="checkbox" id="setBidding" onchange="updateSettings()"> Show Bidding UI</label>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>1. Tournament Setup</h2>
+        <div style="margin-bottom: 15px;">
+            <label>Number of Teams</label>
+            <input type="number" id="teamCount" value="4" min="1" max="16" onchange="initTeams()">
+        </div>
+        <div class="setup-header-grid">
+            <div>LOGO</div>
+            <div>TEAM NAME</div>
+            <div>MAX PURSE (₹)</div>
+            <div>REMAINING (₹)</div>
+        </div>
+        <div id="team-config-area"></div>
+        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
+            <label>Global Base Price (₹)</label>
+            <input type="number" id="basePriceInput" value="0" onchange="updateBasePrice(this.value)">
+        </div>
+        <div class="btn-group">
+            <button class="btn-connect" style="background:#6f42c1;" onclick="applyAndSync()">APPLY & SYNC</button>
+            <button style="background:#198754; color:white;" onclick="exportCSV()">DOWNLOAD CSV</button>
+            <button style="background:#dc3545; color:white;" onclick="factoryReset()">RESET ALL DATA</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>2. Bidding Counter</h2>
+        <div style="text-align: center; padding: 15px; background: #f8f9fa; border-radius: 10px; margin-bottom: 10px;">
+            <div style="font-size: 11px; color: #888;">CURRENT BID</div>
+            <div style="font-size: 32px; font-weight: bold; color: #007bff;" id="curBidLabel">₹ 0</div>
+        </div>
+        <div class="team-input-row" style="grid-template-columns: 1fr 1fr;">
+            <div>
+                <label>Manual Bid (₹)</label>
+                <input type="number" id="manualBidEdit" value="0" oninput="manualBidChange(this.value)">
+            </div>
+            <div>
+                <label>Step Increment (₹)</label>
+                <input type="number" id="customStepInput" value="50000">
+            </div>
+        </div>
+        <div class="btn-group">
+            <button style="background:#dc3545; color:white;" onclick="changeBid(-1)">−</button>
+            <button style="background:#28a745; color:white;" onclick="changeBid(1)">+</button>
+        </div>
+    </div>
+
+    <div class="card" style="border-left: 5px solid #28a745;">
+        <h2>3. Sale Decision</h2>
+        <div class="team-input-row" style="grid-template-columns: 1fr 1fr;">
+            <div>
+                <label>Player Name</label>
+                <input type="text" id="pNameInput" placeholder="Name">
+            </div>
+            <div>
+                <label>Player Type</label>
+                <select id="pTypeInput">
+                    <option>Batsman</option>
+                    <option>Bowler</option>
+                    <option>All-Rounder</option>
+                    <option>Wicket-Keeper</option>
+                </select>
+            </div>
+        </div>
+        <label>Select Winning Team</label>
+        <select id="winSelect">
+            <option value="" selected disabled>-- No Team Selected --</option>
+        </select>
+        <button class="btn-sold" style="margin-top:20px" onclick="handleSold()">MARK AS SOLD</button>
+        <div class="btn-group">
+            <button style="background:#6c757d; color:white;" onclick="handleUnsold()">UNSOLD</button>
+            <button style="background:#343a40; color:white;" onclick="resetPlayer()">CLEAR / NEXT</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>4. Team Dashboard & Rosters</h2>
+        <div id="teamDashboards"></div>
+    </div>
+
+    <div class="card" style="border-left: 5px solid #dc3545;">
+        <h2>5. Unsold Players</h2>
+        <div id="unsoldDashboards"></div>
+    </div>
+
+</div><!-- /#controller-app -->
+
+
+<!-- =============================================
+     DISPLAY / OVERLAY APP
+     ============================================= -->
+<div id="display-app" style="display:none">
+
+    <div id="connecting-layer">
+        <h1>Auction 1080p Overlay</h1>
+        <div id="connecting-status">CONNECTING…</div>
+        <p>Waiting for controller signal</p>
+    </div>
+
+    <div class="overlay-canvas">
+
+        <div class="bidding-container" id="bidding-ui">
+
+            <div id="bidding-active">
+                <div class="bid-card">
+                    <div class="d-label">Base Price</div>
+                    <div class="d-value" id="baseDisplay">₹ 0</div>
+                </div>
+                <div class="bid-card current">
+                    <div class="d-label blue">Current Bid</div>
+                    <div class="d-value" id="bidDisplay">₹ 0</div>
+                </div>
+            </div>
+
+            <div id="bidding-sold">
+                <canvas id="sold-particles"></canvas>
+                <div class="sold-header">
+                    <div class="sold-word">SOLD</div>
+                    <div class="sold-divider"></div>
+                </div>
+                <div id="res-team">TEAM NAME</div>
+                <div class="sold-meta">
+                    <span id="res-player">PLAYER NAME</span>
+                    &nbsp;·&nbsp;
+                    <span id="res-price">₹ 0</span>
+                </div>
+            </div>
+
+            <div id="bidding-unsold">
+                <div class="unsold-header">
+                    <div class="unsold-word">UNSOLD</div>
+                    <div class="unsold-divider"></div>
+                </div>
+                <div id="unsold-player">PLAYER NAME</div>
+                <div class="unsold-sub">Not acquired this round</div>
+            </div>
+
+        </div>
+
+        <div class="balance-sheet" id="sheet-ui">
+            <div class="sheet-header">
+                <div class="sheet-header-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#F0A500" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="3" width="20" height="18" rx="3"/>
+                        <path d="M8 9h8M8 13h5"/>
+                    </svg>
+                </div>
+                <div class="sheet-title">Balance Sheet</div>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Team &amp; Players</th>
+                        <th style="text-align:right">Purse</th>
+                    </tr>
+                </thead>
+                <tbody id="balance-body"></tbody>
+            </table>
+        </div>
+
+    </div>
+</div><!-- /#display-app -->
+
+
+<script>
+// ============================================================
+//  MODE DETECTION
+// ============================================================
+const _params = new URLSearchParams(window.location.search);
+const _overlayId = _params.get('overlay');
+
+if (_overlayId) {
+    // ── DISPLAY MODE ──
+    document.documentElement.style.cssText = 'width:1920px;height:1080px;';
+    document.body.style.cssText = 'width:1920px;height:1080px;background:transparent;overflow:hidden;margin:0;padding:0;';
+    document.getElementById('display-app').style.display = 'block';
+    initDisplayMode(_overlayId);
+} else {
+    // ── CONTROLLER MODE ──
+    document.body.style.background = '#f0f2f5';
+    document.getElementById('controller-app').style.display = 'block';
+    initControllerMode();
+}
+
+
+// ============================================================
+//  DISPLAY MODE
+// ============================================================
+function initDisplayMode(controllerId) {
+    let animationTimer = null;
+
+    // Update connecting status label
+    document.getElementById('connecting-status').textContent = 'CONNECTING…';
+
+    const peer = new Peer();
+    peer.on('open', () => {
+        const conn = peer.connect(controllerId);
+
+        conn.on('open', () => {
+            document.getElementById('connecting-layer').style.display = 'none';
+        });
+
+        conn.on('data', data => {
+            if (data.type === 'BID_UPDATE') {
+                clearTimeout(animationTimer);
+                resetToActiveBidding();
+                updateBidNumbers(data.base, data.bid);
+            }
+            if (data.type === 'BACKGROUND_BID_UPDATE') {
+                updateBidNumbers(data.base, data.bid);
+            }
+            if (data.type === 'SYNC_ALL') {
+                renderDisplayUI(data.teams, data.settings);
+            }
+            if (data.type === 'SOLD_CELEBRATION') {
+                clearTimeout(animationTimer);
+                document.getElementById('bidding-active').style.display = 'none';
+                document.getElementById('bidding-unsold').style.display = 'none';
+                document.getElementById('bidding-sold').style.display = 'block';
+                document.getElementById('res-team').textContent = data.team;
+                document.getElementById('res-player').textContent = data.player;
+                document.getElementById('res-price').textContent = '₹ ' + data.bid.toLocaleString('en-IN');
+                launchSoldParticles();
+                animationTimer = setTimeout(resetToActiveBidding, 2000);
+            }
+            if (data.type === 'UNSOLD_ANIMATION') {
+                clearTimeout(animationTimer);
+                document.getElementById('bidding-active').style.display = 'none';
+                document.getElementById('bidding-sold').style.display = 'none';
+                document.getElementById('bidding-unsold').style.display = 'block';
+                document.getElementById('unsold-player').textContent = data.player;
+                animationTimer = setTimeout(resetToActiveBidding, 2000);
+            }
+            if (data.type === 'RESET_VIEW') {
+                clearTimeout(animationTimer);
+                resetToActiveBidding();
+            }
+        });
+
+        conn.on('error', err => {
+            console.warn('Display conn error:', err);
+            document.getElementById('connecting-status').textContent = 'ERROR';
+        });
+    });
+
+    peer.on('error', err => {
+        console.warn('Display peer error:', err);
+        document.getElementById('connecting-status').textContent = 'PEER ERROR';
+    });
+}
+
+function launchSoldParticles() {
+    const canvas = document.getElementById('sold-particles');
+    const el = document.getElementById('bidding-sold');
+    canvas.width = el.offsetWidth;
+    canvas.height = el.offsetHeight;
+    const ctx = canvas.getContext('2d');
+    const colors = ['#F0A500','#FFD166','#00C98D','#FFFFFF','#1A6EFF'];
+    const particles = Array.from({length: 38}, () => ({
+        x: Math.random() * canvas.width,
+        y: canvas.height * (0.3 + Math.random() * 0.4),
+        vx: (Math.random() - 0.5) * 5,
+        vy: -(2 + Math.random() * 5),
+        r: 2 + Math.random() * 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        alpha: 1,
+        rot: Math.random() * Math.PI * 2,
+        rSpeed: (Math.random() - 0.5) * 0.3,
+        shape: Math.random() > 0.5 ? 'circle' : 'rect'
+    }));
+    let frame = 0;
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+            p.x += p.vx; p.y += p.vy; p.vy += 0.18;
+            p.alpha -= 0.018; p.rot += p.rSpeed;
+            if (p.alpha <= 0) return;
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = p.color;
+            ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+            if (p.shape === 'circle') { ctx.beginPath(); ctx.arc(0,0,p.r,0,Math.PI*2); ctx.fill(); }
+            else { ctx.fillRect(-p.r, -p.r/2, p.r*2, p.r); }
+            ctx.restore();
+        });
+        frame++;
+        if (frame < 80) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    draw();
+}
+
+function updateBidNumbers(base, bid) {
+    document.getElementById('baseDisplay').textContent = '₹ ' + base.toLocaleString('en-IN');
+    document.getElementById('bidDisplay').textContent = '₹ ' + bid.toLocaleString('en-IN');
+}
+
+function resetToActiveBidding() {
+    document.getElementById('bidding-active').style.display = 'flex';
+    document.getElementById('bidding-sold').style.display = 'none';
+    document.getElementById('bidding-unsold').style.display = 'none';
+}
+
+function renderDisplayUI(teams, settings) {
+    const bidUi = document.getElementById('bidding-ui');
+    bidUi.style.opacity = settings.showBidding ? '1' : '0';
+    bidUi.style.transform = settings.showBidding ? 'translateY(0)' : 'translateY(50px)';
+
+    const sheetUi = document.getElementById('sheet-ui');
+    if (settings.showPurse || settings.showNames) sheetUi.classList.add('sheet-visible');
+    else sheetUi.classList.remove('sheet-visible');
+
+    const tbody = document.getElementById('balance-body');
+    tbody.innerHTML = '';
+    teams.forEach(t => {
+        const playersText = settings.showNames
+            ? t.playerList.join(', ')
+            : `${t.playerList.length} player${t.playerList.length !== 1 ? 's' : ''}`;
+        const purseHtml = settings.showPurse
+            ? `<td class="purse-val">₹ ${t.purse.toLocaleString('en-IN')}</td>`
+            : `<td></td>`;
+        const logoHtml = t.logo
+            ? `<div class="team-logo-wrap"><img src="${t.logo}" class="team-logo"></div>`
+            : '';
+
+        tbody.innerHTML += `<tr>
+            <td>
+                <div class="team-info-cell">
+                    ${logoHtml}
+                    <div class="team-info"><b>${t.name}</b><span>${playersText}</span></div>
+                </div>
+            </td>
+            ${purseHtml}
+        </tr>`;
+    });
+}
+
+
+// ============================================================
+//  CONTROLLER MODE
+// ============================================================
+function initControllerMode() {
+    window.addEventListener('beforeunload', function (e) {
+        e.preventDefault();
+        e.returnValue = '';
+    });
+
+    window.onload = () => {
+        const saved = localStorage.getItem('auc_state_v8');
+        if (saved) {
+            state = JSON.parse(saved);
+            if (!state.settings) state.settings = { showPurse: true, showNames: true, showBidding: true };
+            if (!state.unsoldPlayers) state.unsoldPlayers = [];
+            if (!state.globalSeq) state.globalSeq = 1;
+            pushHistory();
+        } else {
+            initTeams();
+        }
+        renderEverything();
+    };
+}
+
+let state = {
+    globalSeq: 1,
+    teams: [],
+    currentBid: 0,
+    basePrice: 0,
+    settings: { showPurse: true, showNames: true, showBidding: true },
+    unsoldPlayers: []
+};
+
+let history = [];
+let historyStep = -1;
+let activeConn = null;
+let overlayUrl = '';
+
+// Controller peer – always created so the link is ready
+const ctrlPeer = new Peer();
+ctrlPeer.on('open', id => {
+    overlayUrl = `${window.location.origin}${window.location.pathname}?overlay=${id}`;
+    const urlBox = document.getElementById('overlay-url-display');
+    const copyBtn = document.getElementById('copyLinkBtn');
+    if (urlBox) urlBox.textContent = overlayUrl;
+    if (copyBtn) copyBtn.disabled = false;
+});
+ctrlPeer.on('connection', conn => {
+    activeConn = conn;
+    const statusEl = document.getElementById('ctrl-status');
+    if (statusEl) { statusEl.textContent = 'Status: Display Connected ✅'; statusEl.style.color = 'green'; }
+    conn.on('open', () => { syncToDisplay(); sendBidOnly(); });
+    conn.on('close', () => {
+        if (statusEl) { statusEl.textContent = 'Status: Display Disconnected'; statusEl.style.color = 'red'; }
+        activeConn = null;
+    });
+});
+ctrlPeer.on('error', err => console.warn('Controller peer error:', err));
+
+function copyOverlayLink() {
+    if (!overlayUrl) return;
+    navigator.clipboard.writeText(overlayUrl).then(() => {
+        const fb = document.getElementById('copy-feedback');
+        if (fb) { fb.classList.add('show'); setTimeout(() => fb.classList.remove('show'), 2000); }
+    });
+}
+
+function factoryReset() {
+    if (confirm("⚠️ WARNING: Are you sure you want to completely reset the auction?\n\nThis will permanently delete all teams, players, logos, and settings. This action CANNOT be undone!")) {
+        localStorage.removeItem('auc_state_v8');
+        history = []; historyStep = -1;
+        document.getElementById('teamCount').value = 4;
+        document.getElementById('basePriceInput').value = 0;
+        document.getElementById('customStepInput').value = 50000;
+        state.currentBid = 0;
+        state.basePrice = 0;
+        state.settings = { showPurse: true, showNames: true, showBidding: true };
+        initTeams();
+        if (activeConn) { activeConn.send({ type: 'RESET_VIEW' }); syncToDisplay(); sendBidOnly(); }
+        alert("✅ All data has been successfully reset.");
+    }
+}
+
+function initTeams() {
+    const count = document.getElementById('teamCount').value;
+    state.teams = [];
+    state.unsoldPlayers = [];
+    state.globalSeq = 1;
+    for (let i = 0; i < count; i++) {
+        state.teams.push({ name: `Team ${i+1}`, maxPurse: 10000000, logo: null, playerList: [] });
+    }
+    saveAndAction();
+}
+
+function saveAndAction() {
+    if (historyStep < history.length - 1) history = history.slice(0, historyStep + 1);
+    pushHistory();
+    renderEverything();
+    syncToDisplay();
+}
+
+function pushHistory() {
+    history.push(JSON.stringify(state));
+    historyStep++;
+    updateUndoRedoButtons();
+}
+
+function undo() {
+    if (historyStep > 0) {
+        historyStep--;
+        state = JSON.parse(history[historyStep]);
+        renderEverything(); syncToDisplay(); updateUndoRedoButtons(); sendBidOnly();
+    }
+}
+
+function redo() {
+    if (historyStep < history.length - 1) {
+        historyStep++;
+        state = JSON.parse(history[historyStep]);
+        renderEverything(); syncToDisplay(); updateUndoRedoButtons(); sendBidOnly();
+    }
+}
+
+function updateUndoRedoButtons() {
+    document.getElementById('undoBtn').disabled = historyStep <= 0;
+    document.getElementById('redoBtn').disabled = historyStep >= history.length - 1;
+}
+
+function updateSettings() {
+    state.settings.showPurse = document.getElementById('setPurse').checked;
+    state.settings.showNames = document.getElementById('setNames').checked;
+    state.settings.showBidding = document.getElementById('setBidding').checked;
+    saveAndAction();
+}
+
+function renderEverything() {
+    renderSetup();
+    renderDropdown();
+    renderDashboard();
+    renderUnsoldDashboard();
+    document.getElementById('curBidLabel').textContent = "₹ " + state.currentBid.toLocaleString('en-IN');
+    document.getElementById('manualBidEdit').value = state.currentBid;
+    if (document.getElementById('basePriceInput')) document.getElementById('basePriceInput').value = state.basePrice || 0;
+    if (document.getElementById('setPurse')) document.getElementById('setPurse').checked = state.settings.showPurse;
+    if (document.getElementById('setNames')) document.getElementById('setNames').checked = state.settings.showNames;
+    if (document.getElementById('setBidding')) document.getElementById('setBidding').checked = state.settings.showBidding;
+    localStorage.setItem('auc_state_v8', JSON.stringify(state));
+}
+
+function renderSetup() {
+    const container = document.getElementById('team-config-area');
+    container.innerHTML = '';
+    state.teams.forEach((t, i) => {
+        const spent = t.playerList.reduce((sum, p) => sum + p.price, 0);
+        const remaining = t.maxPurse - spent;
+        const logoImg = t.logo ? `<img src="${t.logo}">` : 'ADD<br>LOGO';
+        container.innerHTML += `
+            <div class="team-input-row">
+                <div class="logo-upload">
+                    ${logoImg}
+                    <input type="file" accept="image/*" onchange="handleLogoUpload(event, ${i})">
+                </div>
+                <input type="text" value="${t.name}" onchange="updateTeamData(${i}, 'name', this.value)">
+                <input type="number" value="${t.maxPurse}" onchange="updateTeamData(${i}, 'maxPurse', this.value)">
+                <div class="remaining-purse">₹${remaining.toLocaleString()}</div>
+            </div>`;
+    });
+}
+
+function handleLogoUpload(event, teamIdx) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+            const canvas = document.createElement('canvas');
+            const MAX_SIZE = 150;
+            let width = img.width, height = img.height;
+            if (width > height) { if (width > MAX_SIZE) { height *= MAX_SIZE / width; width = MAX_SIZE; } }
+            else { if (height > MAX_SIZE) { width *= MAX_SIZE / height; height = MAX_SIZE; } }
+            canvas.width = width; canvas.height = height;
+            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+            state.teams[teamIdx].logo = canvas.toDataURL('image/png');
+            saveAndAction();
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function renderDropdown() {
+    const sel = document.getElementById('winSelect');
+    const currentVal = sel.value;
+    sel.innerHTML = '<option value="" selected disabled>-- No Team Selected --</option>';
+    state.teams.forEach((t, i) => {
+        const spent = t.playerList.reduce((sum, p) => sum + p.price, 0);
+        const rem = t.maxPurse - spent;
+        sel.innerHTML += `<option value="${i}">${t.name} (Rem: ₹${rem.toLocaleString()})</option>`;
+    });
+    if (currentVal && state.teams[currentVal]) sel.value = currentVal;
+}
+
+function renderDashboard() {
+    const container = document.getElementById('teamDashboards');
+    container.innerHTML = '';
+    state.teams.forEach((t, teamIdx) => {
+        let rows = t.playerList.map(p => `
+            <tr>
+                <td style="width:50px"><span class="seq-badge">#${p.seq}</span></td>
+                <td>${p.name}</td>
+                <td>${p.type}</td>
+                <td>₹${p.price.toLocaleString()}</td>
+                <td><button class="remove-btn" onclick="removePlayer(${teamIdx}, '${p.id}')">REMOVE</button></td>
+            </tr>
+        `).join('');
+        container.innerHTML += `
+            <div style="margin-bottom:20px; border:1px solid #eee; border-radius:8px; padding:10px;">
+                <h3 style="margin:0; font-size:14px; color:#2563eb;">${t.name} Roster</h3>
+                <table class="dash-table">
+                    <thead><tr><th>Seq</th><th>Name</th><th>Type</th><th>Price</th><th>Action</th></tr></thead>
+                    <tbody>${rows || '<tr><td colspan="5" style="text-align:center; color:#999;">No players signed</td></tr>'}</tbody>
+                </table>
+            </div>`;
+    });
+}
+
+function renderUnsoldDashboard() {
+    const container = document.getElementById('unsoldDashboards');
+    let rows = state.unsoldPlayers.map(p => `
+        <tr>
+            <td style="width:50px"><span class="seq-badge">#${p.seq}</span></td>
+            <td>${p.name}</td>
+            <td>${p.type}</td>
+            <td><button class="remove-btn" onclick="removeUnsoldPlayer('${p.id}')">REMOVE</button></td>
+        </tr>
+    `).join('');
+    container.innerHTML = `
+        <table class="dash-table">
+            <thead><tr><th>Seq</th><th>Name</th><th>Type</th><th>Action</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="4" style="text-align:center; color:#999;">No unsold players</td></tr>'}</tbody>
+        </table>
+    `;
+}
+
+function updateTeamData(idx, key, val) {
+    state.teams[idx][key] = (key === 'maxPurse') ? parseInt(val) : val;
+    saveAndAction();
+}
+
+function updateBasePrice(val) {
+    state.basePrice = parseInt(val) || 0;
+    if (state.currentBid === 0) { state.currentBid = state.basePrice; sendBidOnly(); }
+    saveAndAction();
+}
+
+function changeBid(dir) {
+    const step = parseInt(document.getElementById('customStepInput').value) || 0;
+    state.currentBid += (step * dir);
+    if (state.currentBid < 0) state.currentBid = 0;
+    saveAndAction(); sendBidOnly();
+}
+
+function manualBidChange(val) {
+    state.currentBid = parseInt(val) || 0;
+    saveAndAction(); sendBidOnly();
+}
+
+function handleSold() {
+    const name = document.getElementById('pNameInput').value;
+    const type = document.getElementById('pTypeInput').value;
+    const teamIdx = document.getElementById('winSelect').value;
+    if (!name || teamIdx === "") return alert("Select Name and Team!");
+    const team = state.teams[teamIdx];
+    const spent = team.playerList.reduce((sum, p) => sum + p.price, 0);
+    if ((team.maxPurse - spent) < state.currentBid) return alert("Insufficient Funds!");
+    team.playerList.push({ id: Date.now().toString(), seq: state.globalSeq++, name, type, price: state.currentBid });
+    if (activeConn) activeConn.send({ type: 'SOLD_CELEBRATION', bid: state.currentBid, team: team.name, player: name });
+    state.currentBid = state.basePrice || 0;
+    document.getElementById('pNameInput').value = '';
+    document.getElementById('pTypeInput').selectedIndex = 0;
+    document.getElementById('winSelect').value = "";
+    saveAndAction();
+    if (activeConn) activeConn.send({ type: 'BACKGROUND_BID_UPDATE', base: state.basePrice, bid: state.currentBid });
+}
+
+function removePlayer(teamIdx, playerId) {
+    state.teams[teamIdx].playerList = state.teams[teamIdx].playerList.filter(p => p.id !== playerId);
+    saveAndAction();
+}
+
+function handleUnsold() {
+    const name = document.getElementById('pNameInput').value || "Unknown Player";
+    const type = document.getElementById('pTypeInput').value;
+    state.unsoldPlayers.push({ id: Date.now().toString(), seq: state.globalSeq++, name, type });
+    if (activeConn) activeConn.send({ type: 'UNSOLD_ANIMATION', player: name });
+    state.currentBid = state.basePrice || 0;
+    document.getElementById('pNameInput').value = '';
+    document.getElementById('pTypeInput').selectedIndex = 0;
+    document.getElementById('winSelect').value = "";
+    saveAndAction();
+    if (activeConn) activeConn.send({ type: 'BACKGROUND_BID_UPDATE', base: state.basePrice, bid: state.currentBid });
+}
+
+function removeUnsoldPlayer(playerId) {
+    state.unsoldPlayers = state.unsoldPlayers.filter(p => p.id !== playerId);
+    saveAndAction();
+}
+
+function resetPlayer() {
+    state.currentBid = state.basePrice || 0;
+    document.getElementById('pNameInput').value = '';
+    document.getElementById('pTypeInput').selectedIndex = 0;
+    document.getElementById('winSelect').value = "";
+    saveAndAction();
+    if (activeConn) activeConn.send({ type: 'RESET_VIEW' });
+    sendBidOnly();
+}
+
+function syncToDisplay() {
+    if (!activeConn) return;
+    const displayTeams = state.teams.map(t => ({
+        name: t.name,
+        logo: t.logo,
+        purse: t.maxPurse - t.playerList.reduce((sum, p) => sum + p.price, 0),
+        playerList: t.playerList.map(p => p.name)
+    }));
+    activeConn.send({ type: 'SYNC_ALL', teams: displayTeams, settings: state.settings });
+}
+
+function sendBidOnly() {
+    if (activeConn) activeConn.send({ type: 'BID_UPDATE', base: state.basePrice, bid: state.currentBid });
+}
+
+function applyAndSync() {
+    saveAndAction(); alert("Data Synced to Overlay!");
+}
+
+function exportCSV() {
+    let allPlayers = [];
+    state.teams.forEach(t => {
+        t.playerList.forEach(p => { allPlayers.push({...p, status: 'Sold', team: t.name}); });
+    });
+    state.unsoldPlayers.forEach(p => {
+        allPlayers.push({...p, status: 'Unsold', team: 'N/A', price: 0});
+    });
+    allPlayers.sort((a,b) => a.seq - b.seq);
+    let csv = "Sequence,Player Name,Type,Status,Team,Price\n";
+    allPlayers.forEach(p => { csv += `${p.seq},"${p.name}","${p.type}","${p.status}","${p.team}",${p.price}\n`; });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'Auction_Results.csv'; a.click();
+}
+</script>
+</body>
+</html>
