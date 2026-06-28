@@ -1110,6 +1110,63 @@ body { margin: 0; padding: 0; }
     word-break: break-all;
     margin: 8px 0;
 }
+.ov-live-banner {
+    display: none;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 20px 13px;
+    border-top: 1px solid rgba(239,68,68,0.18);
+    background: rgba(239,68,68,0.05);
+    margin-top: 2px;
+}
+.ov-live-dot {
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: #ef4444;
+    flex-shrink: 0;
+    animation: ovLivePulse 1.3s ease-in-out infinite;
+}
+@keyframes ovLivePulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(239,68,68,0); }
+}
+.ov-live-label {
+    font-size: 9px;
+    font-weight: 800;
+    color: #ef4444;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+}
+.ov-live-player-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 1.5px;
+    color: #e8ecf1;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ov-live-amounts {
+    margin-left: auto;
+    flex-shrink: 0;
+    text-align: right;
+}
+.ov-live-bid-amount {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 24px;
+    color: #f0a500;
+    line-height: 1;
+    letter-spacing: 1px;
+}
+.ov-live-bid-label {
+    font-size: 9px;
+    color: rgba(255,255,255,0.3);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 2px;
+}
 </style>
 </head>
 <body>
@@ -1404,6 +1461,17 @@ body { margin: 0; padding: 0; }
         <div class="ov-tabs">
             <button class="ov-tab-btn active" id="ov-tab-players" onclick="switchOvTab('players')">Players</button>
             <button class="ov-tab-btn" id="ov-tab-teams" onclick="switchOvTab('teams')">Teams</button>
+        </div>
+        <div class="ov-live-banner" id="ov-live-banner">
+            <div class="ov-live-dot"></div>
+            <div>
+                <div class="ov-live-label">On the Block</div>
+                <div class="ov-live-player-name" id="ov-live-player-name">—</div>
+            </div>
+            <div class="ov-live-amounts">
+                <div class="ov-live-bid-amount" id="ov-live-bid-amount">₹ 0</div>
+                <div class="ov-live-bid-label">Current Bid</div>
+            </div>
         </div>
     </div>
     <div class="ov-body">
@@ -2299,7 +2367,10 @@ function sendOverviewSync(conn) {
                 photo: p.photo || ''
             })),
             soldSerials,
-            unsoldSerials
+            unsoldSerials,
+            currentPlayer: state.currentPlayer || null,
+            base: state.basePrice || 0,
+            bid: state.currentBid || 0
         });
     } catch (e) {
         console.warn('sendOverviewSync error:', e);
@@ -2330,6 +2401,9 @@ function initOverviewMode(peerId) {
                 ovData = data;
                 renderPlayersPane(data);
                 renderTeamsPane(data);
+                updateOvLiveBanner(data.currentPlayer, data.base, data.bid);
+            } else if (data.type === 'OVERVIEW_BID') {
+                updateOvLiveBanner(data.player, data.base, data.bid);
             }
         });
         conn.on('close', () => { if (dot) dot.classList.remove('connected'); });
@@ -2347,6 +2421,18 @@ function switchOvTab(tab) {
     document.getElementById('ov-teams-pane').classList.toggle('active', tab === 'teams');
     document.getElementById('ov-tab-players').classList.toggle('active', tab === 'players');
     document.getElementById('ov-tab-teams').classList.toggle('active', tab === 'teams');
+}
+
+function updateOvLiveBanner(player, base, bid) {
+    const banner = document.getElementById('ov-live-banner');
+    if (!banner) return;
+    if (!player || !player.name) {
+        banner.style.display = 'none';
+        return;
+    }
+    banner.style.display = 'flex';
+    document.getElementById('ov-live-player-name').textContent = player.name;
+    document.getElementById('ov-live-bid-amount').textContent = `₹ ${(bid || base || 0).toLocaleString('en-IN')}`;
 }
 
 function setOvFilter(f) {
@@ -2795,6 +2881,7 @@ function syncToDisplay() {
 
 function sendBidOnly() {
     if (activeConn) activeConn.send({ type: 'BID_UPDATE', base: state.basePrice, bid: state.currentBid, player: state.currentPlayer });
+    overviewConns.forEach(c => { try { c.send({ type: 'OVERVIEW_BID', player: state.currentPlayer || null, base: state.basePrice || 0, bid: state.currentBid || 0 }); } catch(e) {} });
 }
 
 function applyAndSync() {
